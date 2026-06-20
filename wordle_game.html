@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wordle — All Levels</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: background 0.6s ease;
+    overflow-x: hidden;
+  }
+
+  /* ── Level Backgrounds ── */
+  body.bg-easy {
+    background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+  }
+  body.bg-medium {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  }
+  body.bg-hard {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  }
+  body.bg-veryhard {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  }
+  body.bg-extreme {
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+  }
+  body.bg-menu {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  }
+
+  /* ── Stars for extreme mode ── */
+  .stars {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body.bg-extreme .stars { display: block; }
+  .star {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle 3s infinite alternate;
+  }
+  @keyframes twinkle {
+    from { opacity: 0.2; transform: scale(1); }
+    to   { opacity: 1;   transform: scale(1.5); }
+  }
+
+  /* ── Floating shapes for easy ── */
+  .bubbles {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  body.bg-easy .bubbles { display: block; }
+  .bubble {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.18;
+    animation: floatUp 8s infinite ease-in;
+  }
+  @keyframes floatUp {
+    0%   { transform: translateY(110vh) scale(0.5); opacity: 0.1; }
+    50%  { opacity: 0.2; }
+    100% { transform: translateY(-20vh) scale(1); opacity: 0; }
+  }
+
+  /* ── Wave for medium ── */
+  .wave-bg {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0;
+    width: 200%;
+    height: 150px;
+    z-index: 0;
+    pointer-events: none;
+  }
+  body.bg-medium .wave-bg { display: block; }
+  .wave-bg svg {
+    width: 100%;
+    height: 100%;
+    animation: waveMove 6s linear infinite;
+  }
+  @keyframes waveMove {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* ── App container ── */
+  #app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+  }
+
+  /* ── Header ── */
+  header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .logo {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    color: white;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  }
+  .logo span {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin: 0 1px;
+  }
+  .level-badge {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.3);
+  }
+  .back-btn {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: background 0.2s;
+  }
+  .back-btn:hover { background: rgba(255,255,255,0.35); }
+
+  /* ── Menu Screen ── */
+  #menu-screen {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding-top: 40px;
+  }
+  .menu-title {
+    font-size: 52px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    color: white;
+    text-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    margin-bottom: 8px;
+  }
+  .menu-subtitle {
+    font-size: 14px;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+  .level-card {
+    width: 100%;
+    border-radius: 16px;
+    padding: 20px 24px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 2px solid rgba(255,255,255,0.15);
+  }
+  .level-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,0.3); }
+  .level-card.easy    { background: linear-gradient(120deg, rgba(168,237,234,0.85), rgba(254,214,227,0.85)); }
+  .level-card.medium  { background: linear-gradient(120deg, rgba(102,126,234,0.85), rgba(118,75,162,0.85)); }
+  .level-card.hard    { background: linear-gradient(120deg, rgba(240,147,251,0.85), rgba(245,87,108,0.85)); }
+  .level-card.veryhard{ background: linear-gradient(120deg, rgba(79,172,254,0.85), rgba(0,242,254,0.85)); }
+  .level-card.extreme { background: linear-gradient(120deg, rgba(15,12,41,0.9), rgba(48,43,99,0.9)); border-color: rgba(150,130,255,0.4); }
+  .card-left { display: flex; flex-direction: column; gap: 4px; }
+  .card-name { font-size: 22px; font-weight: 800; color: white; }
+  .card-detail { font-size: 12px; color: rgba(255,255,255,0.75); letter-spacing: 1px; }
+  .card-icon { font-size: 36px; }
+  .card-stars {
+    display: flex;
+    gap: 3px;
+  }
+  .star-icon { font-size: 14px; }
+  .star-icon.filled { color: #FFD700; }
+  .star-icon.empty  { color: rgba(255,255,255,0.3); }
+
+  /* ── Progress bar on card ── */
+  .card-progress {
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 3px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 0 0 0 16px;
+    transition: width 0.4s;
+  }
+
+  /* ── Message toast ── */
+  #toast {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    background: rgba(30,30,30,0.92);
+    color: white;
+    padding: 10px 24px;
+    border-radius: 24px;
+    font-size: 15px;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    z-index: 999;
+    backdrop-filter: blur(8px);
+    white-space: nowrap;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── Level progress indicator ── */
+  .level-progress-bar {
+    width: 100%;
+    margin-bottom: 12px;
+  }
+  .level-progress-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.8);
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  .lp-track {
+    height: 6px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .lp-fill {
+    height: 100%;
+    background: rgba(255,255,255,0.75);
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+
+  /* ── Grid ── */
+  #grid {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .row { display: flex; gap: 6px; }
+  .tile {
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    border: 2px solid rgba(255,255,255,0.35);
+    background: rgba(255,255,255,0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 800;
+    color: white;
+    text-transform: uppercase;
+    transition: transform 0.1s;
+    user-select: none;
+    backdrop-filter: blur(4px);
+  }
+  .tile.pop { animation: pop 0.1s ease; }
+  @keyframes pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+  .tile.correct {
+    background: #538d4e;
+    border-color: #538d4e;
+    animation: flip 0.5s ease forwards;
+  }
+  .tile.present {
+    background: #b59f3b;
+    border-color: #b59f3b;
+    animation: flip 0.5s ease forwards;
+  }
+  .tile.absent {
+    background: rgba(90,90,90,0.7);
+    border-color: rgba(90,90,90,0.7);
+    animation: flip 0.5s ease forwards;
+  }
+  @keyframes flip {
+    0%   { transform: rotateX(0deg); }
+    50%  { transform: rotateX(-90deg); }
+    100% { transform: rotateX(0deg); }
+  }
+  .tile.shake { animation: shake 0.5s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-6px); }
+    40%     { transform: translateX(6px); }
+    60%     { transform: translateX(-4px); }
+    80%     { transform: translateX(4px); }
+  }
+  .tile.bounce { animation: bounce 0.6s ease; }
+  @keyframes bounce {
+    0%,100% { transform: translateY(0); }
+    30%     { transform: translateY(-14px); }
+    60%     { transform: translateY(-6px); }
+  }
+
+  /* ── Keyboard ── */
+  #keyboard {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .kb-row {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+  }
+  .key {
+    height: 50px;
+    min-width: 36px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.22);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: white;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, transform 0.1s;
+    user-select: none;
+    backdrop-filter: blur(4px);
+  }
+  .key.wide { min-width: 54px; font-size: 11px; }
+  .key:active { transform: scale(0.94); }
+  .key:hover  { background: rgba(255,255,255,0.35); }
+  .key.correct { background: #538d4e; border-color: #538d4e; }
+  .key.present { background: #b59f3b; border-color: #b59f3b; }
+  .key.absent  { background: rgba(60,60,60,0.8); border-color: rgba(60,60,60,0.8); }
+
+  /* ── Word length indicator ── */
+  .word-len-badge {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.65);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  /* ── Win / Lose overlay ── */
+  #result-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(6px);
+  }
+  #result-overlay.show { display: flex; }
+  .result-box {
+    background: rgba(20,20,30,0.92);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 32px 40px;
+    text-align: center;
+    max-width: 340px;
+    width: 90%;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+  }
+  .result-emoji { font-size: 52px; margin-bottom: 12px; }
+  .result-title { font-size: 26px; font-weight: 800; color: white; margin-bottom: 6px; }
+  .result-word  { font-size: 15px; color: rgba(255,255,255,0.65); margin-bottom: 6px; }
+  .result-word strong { color: #7fffb0; font-size: 20px; letter-spacing: 3px; text-transform: uppercase; }
+  .result-sub   { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 22px; }
+  .result-btns  { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn-primary {
+    padding: 12px 24px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    color: #000;
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.2s;
+  }
+  .btn-primary:hover { transform: scale(1.04); }
+  .btn-secondary {
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.1);
+    color: white;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.2);
+    transition: background 0.2s;
+  }
+  .btn-secondary:hover { background: rgba(255,255,255,0.2); }
+
+  /* ── Hint bar ── */
+  .hint-bar {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .hint-btn {
+    font-size: 11px;
+    color: rgba(255,255,255,0.6);
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .hint-btn:hover { background: rgba(255,255,255,0.2); color: white; }
+  .hint-text { font-size: 12px; color: rgba(255,255,255,0.7); font-style: italic; }
+  .attempts-left { font-size: 12px; color: rgba(255,255,255,0.65); font-weight: 600; }
+
+  /* ── Definition hint ── */
+  #def-hint {
+    width: 100%;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.8);
+    font-style: italic;
+    margin-bottom: 6px;
+    display: none;
+    line-height: 1.5;
+  }
+  #def-hint.show { display: block; }
+
+  /* ── Extreme mode: mystery word length indicator ── */
+  .mystery-badge {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: rgba(200,180,255,0.8);
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  /* ── Stats row ── */
+  .stats-row {
+    display: flex;
+    gap: 16px;
+    margin-top: 12px;
+  }
+  .stat-box {
+    text-align: center;
+  }
+  .stat-val { font-size: 24px; font-weight: 800; color: white; }
+  .stat-lbl { font-size: 10px; color: rgba(255,255,255,0.5); letter-spacing: 1px; text-transform: uppercase; }
+
+  /* ── Responsive tile sizing ── */
+  @media (max-width: 400px) {
+    .tile { width: 46px; height: 46px; font-size: 18px; }
+    .key  { height: 44px; min-width: 30px; font-size: 12px; }
+  }
+</style>
+</head>
+<body class="bg-menu">
+
+<!-- Decorative backgrounds -->
+<div class="stars" id="stars-bg"></div>
+<div class="bubbles" id="bubbles-bg"></div>
+<div class="wave-bg">
+  <svg viewBox="0 0 1200 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0,60 C150,100 350,0 600,60 C850,120 1050,20 1200,60 L1200,120 L0,120 Z" fill="rgba(255,255,255,0.06)"/>
+    <path d="M0,80 C200,40 400,120 600,80 C800,40 1000,120 1200,80 L1200,120 L0,120 Z" fill="rgba(255,255,255,0.04)"/>
+  </svg>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Result overlay -->
+<div id="result-overlay">
+  <div class="result-box">
+    <div class="result-emoji" id="result-emoji">🎉</div>
+    <div class="result-title" id="result-title">You Win!</div>
+    <div class="result-word" id="result-word"></div>
+    <div class="result-sub" id="result-sub"></div>
+    <div class="stats-row" style="justify-content:center; margin-bottom:18px;">
+      <div class="stat-box"><div class="stat-val" id="stat-wins">0</div><div class="stat-lbl">Wins</div></div>
+      <div class="stat-box"><div class="stat-val" id="stat-streak">0</div><div class="stat-lbl">Streak</div></div>
+      <div class="stat-box"><div class="stat-val" id="stat-played">0</div><div class="stat-lbl">Played</div></div>
+    </div>
+    <div class="result-btns">
+      <button class="btn-primary" id="btn-next">Next Word ➜</button>
+      <button class="btn-secondary" id="btn-menu">Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main app -->
+<div id="app">
+
+  <!-- MENU SCREEN -->
+  <div id="menu-screen">
+    <div class="menu-title">WORDLE</div>
+    <div class="menu-subtitle">Choose your challenge</div>
+
+    <div class="level-card easy"    onclick="startLevel('easy')"    id="card-easy">
+      <div class="card-left">
+        <div class="card-name">Easy</div>
+        <div class="card-stars" id="stars-easy"></div>
+        <div class="card-detail">4-letter words · 6 attempts · 30 words</div>
+      </div>
+      <div class="card-icon">🌸</div>
+      <div class="card-progress" id="prog-easy" style="width:0%"></div>
+    </div>
+
+    <div class="level-card medium"  onclick="startLevel('medium')"  id="card-medium">
+      <div class="card-left">
+        <div class="card-name">Medium</div>
+        <div class="card-stars" id="stars-medium"></div>
+        <div class="card-detail">5-letter words · 6 attempts · 35 words</div>
+      </div>
+      <div class="card-icon">🔥</div>
+      <div class="card-progress" id="prog-medium" style="width:0%"></div>
+    </div>
+
+    <div class="level-card hard"    onclick="startLevel('hard')"    id="card-hard">
+      <div class="card-left">
+        <div class="card-name">Hard</div>
+        <div class="card-stars" id="stars-hard"></div>
+        <div class="card-detail">6-letter words · 5 attempts · 35 words</div>
+      </div>
+      <div class="card-icon">💀</div>
+      <div class="card-progress" id="prog-hard" style="width:0%"></div>
+    </div>
+
+    <div class="level-card veryhard" onclick="startLevel('veryhard')" id="card-veryhard">
+      <div class="card-left">
+        <div class="card-name">Very Hard</div>
+        <div class="card-stars" id="stars-veryhard"></div>
+        <div class="card-detail">7-letter words · 5 attempts · 40 words</div>
+      </div>
+      <div class="card-icon">⚡</div>
+      <div class="card-progress" id="prog-veryhard" style="width:0%"></div>
+    </div>
+
+    <div class="level-card extreme" onclick="startLevel('extreme')"  id="card-extreme">
+      <div class="card-left">
+        <div class="card-name">Extreme</div>
+        <div class="card-stars" id="stars-extreme"></div>
+        <div class="card-detail">8-letter words · 4 attempts · 50 words</div>
+      </div>
+      <div class="card-icon">☠️</div>
+      <div class="card-progress" id="prog-extreme" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" style="display:none; width:100%; display:none; flex-direction:column; align-items:center;">
+    <header>
+      <button class="back-btn" onclick="goMenu()">← Menu</button>
+      <div class="logo" id="header-logo">WORDLE</div>
+      <div class="level-badge" id="level-badge">EASY</div>
+    </header>
+
+    <div class="level-progress-bar">
+      <div class="level-progress-info">
+        <span id="lp-label">Word 1 of 30</span>
+        <span id="lp-pct">0%</span>
+      </div>
+      <div class="lp-track"><div class="lp-fill" id="lp-fill"></div></div>
+    </div>
+
+    <div class="hint-bar">
+      <span class="word-len-badge" id="word-len-badge">4-letter word</span>
+      <span class="attempts-left" id="attempts-left">6 attempts left</span>
+    </div>
+
+    <div id="def-hint"></div>
+    <div id="grid"></div>
+
+    <div class="hint-bar" style="margin-top:8px;">
+      <span class="hint-text" id="hint-text"></span>
+      <button class="hint-btn" id="hint-btn" onclick="revealHint()">💡 Hint</button>
+    </div>
+
+    <div id="keyboard"></div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────
+//  WORD LISTS
+// ─────────────────────────────────────────
+const LEVELS = {
+  easy: {
+    label: 'EASY', bg: 'bg-easy', maxAttempts: 6,
+    wordLen: 4,
+    words: [
+      {w:'cake',h:'Sweet baked dessert'},
+      {w:'barn',h:'Farm building for animals'},
+      {w:'frog',h:'Green amphibian that jumps'},
+      {w:'glow',h:'Soft steady light'},
+      {w:'jump',h:'Leap into the air'},
+      {w:'lamp',h:'Device that gives light'},
+      {w:'moon',h:'Earth\'s natural satellite'},
+      {w:'nest',h:'Bird\'s home'},
+      {w:'oval',h:'Egg-shaped figure'},
+      {w:'park',h:'Public green outdoor area'},
+      {w:'quiz',h:'Short test of knowledge'},
+      {w:'rain',h:'Water falling from clouds'},
+      {w:'sand',h:'Fine grains on a beach'},
+      {w:'tide',h:'Rise and fall of sea water'},
+      {w:'unit',h:'Single measured quantity'},
+      {w:'vase',h:'Container for flowers'},
+      {w:'wave',h:'Water movement or gesture'},
+      {w:'yarn',h:'Wool thread for knitting'},
+      {w:'zero',h:'The number nothing'},
+      {w:'blot',h:'An ink stain'},
+      {w:'clam',h:'Shellfish that opens and shuts'},
+      {w:'dusk',h:'Time just after sunset'},
+      {w:'echo',h:'Repeated sound'},
+      {w:'film',h:'Movie or thin coating'},
+      {w:'gust',h:'Sudden burst of wind'},
+      {w:'hive',h:'Home for bees'},
+      {w:'iris',h:'Colored part of the eye'},
+      {w:'jolt',h:'Sudden sharp movement'},
+      {w:'knot',h:'Tied loop in rope'},
+      {w:'lava',h:'Hot melted rock from a volcano'},
+    ]
+  },
+  medium: {
+    label: 'MEDIUM', bg: 'bg-medium', maxAttempts: 6,
+    wordLen: 5,
+    words: [
+      {w:'abbey',h:'Monastery or convent'},
+      {w:'brave',h:'Having courage'},
+      {w:'chess',h:'Board game of strategy'},
+      {w:'draft',h:'Preliminary version of writing'},
+      {w:'ember',h:'Glowing piece of coal'},
+      {w:'flair',h:'Natural talent or style'},
+      {w:'globe',h:'Spherical model of the Earth'},
+      {w:'haste',h:'Speed or urgency'},
+      {w:'inbox',h:'Where emails arrive'},
+      {w:'joust',h:'Medieval combat on horseback'},
+      {w:'kneel',h:'Rest on your knees'},
+      {w:'lemon',h:'Yellow sour citrus fruit'},
+      {w:'magic',h:'Mysterious power or tricks'},
+      {w:'niece',h:'Your sibling\'s daughter'},
+      {w:'ocean',h:'Vast body of saltwater'},
+      {w:'plumb',h:'Exactly vertical'},
+      {w:'quilt',h:'Warm stitched bed cover'},
+      {w:'raven',h:'Large black bird'},
+      {w:'scout',h:'Someone who explores ahead'},
+      {w:'thyme',h:'Herb used in cooking'},
+      {w:'ulcer',h:'Sore on the body'},
+      {w:'vivid',h:'Intensely bright or clear'},
+      {w:'waltz',h:'Elegant ballroom dance'},
+      {w:'xenon',h:'Noble gas used in lights'},
+      {w:'yacht',h:'Luxury sailing vessel'},
+      {w:'zebra',h:'Striped African horse'},
+      {w:'blend',h:'Mix together smoothly'},
+      {w:'crisp',h:'Firm and fresh, or a chip'},
+      {w:'dwarf',h:'Very small person or star'},
+      {w:'epoch',h:'A period of time in history'},
+      {w:'flute',h:'Wind instrument or tall glass'},
+      {w:'grimy',h:'Covered in dirt'},
+      {w:'haunt',h:'To visit as a ghost'},
+      {w:'infer',h:'Deduce from evidence'},
+      {w:'jumpy',h:'Nervous and easily startled'},
+    ]
+  },
+  hard: {
+    label: 'HARD', bg: 'bg-hard', maxAttempts: 5,
+    wordLen: 6,
+    words: [
+      {w:'abrupt',h:'Sudden and unexpected'},
+      {w:'beacon',h:'Signal light or guiding influence'},
+      {w:'chrome',h:'Shiny metallic element'},
+      {w:'dagger',h:'Short stabbing weapon'},
+      {w:'elixir',h:'Magical or medicinal potion'},
+      {w:'fathom',h:'Unit of depth, or to understand'},
+      {w:'garlic',h:'Pungent bulb used in cooking'},
+      {w:'hermit',h:'Person who lives in isolation'},
+      {w:'ignite',h:'Catch fire or spark'},
+      {w:'jigsaw',h:'Puzzle with interlocking pieces'},
+      {w:'kitten',h:'Young cat'},
+      {w:'lagoon',h:'Shallow body of coastal water'},
+      {w:'marvel',h:'Something wonderful to behold'},
+      {w:'noodle',h:'Long strip of pasta'},
+      {w:'oblong',h:'Rectangular but elongated shape'},
+      {w:'planet',h:'Celestial body orbiting a star'},
+      {w:'quartz',h:'Hard mineral found in rocks'},
+      {w:'radius',h:'Line from center to edge of circle'},
+      {w:'saddle',h:'Seat on a horse or bicycle'},
+      {w:'tangle',h:'Twist into a confused mass'},
+      {w:'unfold',h:'Open out from folded state'},
+      {w:'valley',h:'Low area between hills'},
+      {w:'walrus',h:'Large Arctic marine mammal'},
+      {w:'yearly',h:'Happening once per year'},
+      {w:'zipper',h:'Fastener with interlocking teeth'},
+      {w:'blight',h:'Disease that damages plants'},
+      {w:'cactus',h:'Spiny desert plant'},
+      {w:'debris',h:'Scattered fragments or ruins'},
+      {w:'effigy',h:'Crude figure representing a person'},
+      {w:'fossil',h:'Preserved remains of ancient life'},
+      {w:'gallop',h:'Fast gait of a horse'},
+      {w:'hoarse',h:'Rough or harsh voice'},
+      {w:'impede',h:'Block or slow progress'},
+      {w:'junket',h:'Sweet dessert or lavish trip'},
+      {w:'kennel',h:'Shelter for a dog'},
+    ]
+  },
+  veryhard: {
+    label: 'VERY HARD', bg: 'bg-veryhard', maxAttempts: 5,
+    wordLen: 7,
+    words: [
+      {w:'abandon',h:'Leave behind completely'},
+      {w:'bathtub',h:'Basin for bathing in'},
+      {w:'cabinet',h:'Storage furniture or group of ministers'},
+      {w:'decrypt',h:'Convert code into readable text'},
+      {w:'eardrum',h:'Membrane in ear that vibrates to sound'},
+      {w:'fantasy',h:'Imagined world or fiction genre'},
+      {w:'garland',h:'Wreath of flowers or leaves'},
+      {w:'hamster',h:'Small furry pet rodent'},
+      {w:'iceberg',h:'Large floating mass of ice'},
+      {w:'jealous',h:'Feeling envy or resentment'},
+      {w:'knowing',h:'Showing secret understanding'},
+      {w:'lantern',h:'Portable light with a frame'},
+      {w:'menthol',h:'Minty compound from peppermint'},
+      {w:'nostril',h:'Opening of the nose'},
+      {w:'obscure',h:'Not well known or unclear'},
+      {w:'patriot',h:'Person devoted to their country'},
+      {w:'quarrel',h:'Heated angry argument'},
+      {w:'recruit',h:'Enlist someone for a role'},
+      {w:'scholar',h:'Person with great academic knowledge'},
+      {w:'torpedo',h:'Underwater self-propelled weapon'},
+      {w:'umbrage',h:'Offense or annoyance'},
+      {w:'venture',h:'Risky business or undertaking'},
+      {w:'whittle',h:'Carve wood by cutting'},
+      {w:'xylocar',h:'Woody fruit like a coconut'},
+      {w:'yardarm',h:'Outer end of a ship\'s yard'},
+      {w:'zillion',h:'An extremely large number'},
+      {w:'archway',h:'Curved structure forming a passage'},
+      {w:'blossom',h:'Flower of a plant'},
+      {w:'captain',h:'Leader of a ship or team'},
+      {w:'delight',h:'Great pleasure or joy'},
+      {w:'eclipse',h:'When one body blocks another\'s light'},
+      {w:'feather',h:'Light covering on a bird'},
+      {w:'glimpse',h:'Brief or partial view'},
+      {w:'harvest',h:'Gathering of crops'},
+      {w:'kingdom',h:'Territory ruled by a king'},
+      {w:'lanyard',h:'Cord worn around the neck for ID'},
+      {w:'million',h:'The number 1,000,000'},
+      {w:'narwhal',h:'Whale with a spiral tusk'},
+      {w:'october',h:'Tenth month of the year'},
+      {w:'pattern',h:'Repeated decorative design'},
+    ]
+  },
+  extreme: {
+    label: 'EXTREME', bg: 'bg-extreme', maxAttempts: 4,
+    wordLen: 8,
+    words: [
+      {w:'absolute',h:'Complete and total'},
+      {w:'backdrop',h:'Painted cloth used as a stage background'},
+      {w:'calendar',h:'Chart showing days months and years'},
+      {w:'darkling',h:'Becoming dark'},
+      {w:'elephant',h:'Largest land animal with a trunk'},
+      {w:'fragment',h:'Small broken piece'},
+      {w:'gossamer',h:'Thin delicate material like cobweb'},
+      {w:'habitual',h:'Done as a regular habit'},
+      {w:'ignorant',h:'Lacking knowledge or awareness'},
+      {w:'jokingly',h:'In a humorous non-serious way'},
+      {w:'knapsack',h:'Backpack carried on shoulders'},
+      {w:'labyrinth',h:'Complicated irregular network of passages'},
+      {w:'mainland',h:'Main area of land of a country'},
+      {w:'notebook',h:'Book of blank pages for writing'},
+      {w:'obstacle',h:'Thing that blocks progress'},
+      {w:'panorama',h:'Wide unobstructed view of a landscape'},
+      {w:'question',h:'A sentence seeking information'},
+      {w:'reckless',h:'Without thinking of consequences'},
+      {w:'skeleton',h:'Framework of bones in the body'},
+      {w:'thunders',h:'Makes the loud sound after lightning'},
+      {w:'umbrella',h:'Foldable cover held against rain'},
+      {w:'volcanic',h:'Related to or produced by a volcano'},
+      {w:'watchdog',h:'Dog guarding property or oversight body'},
+      {w:'xenolith',h:'Rock fragment embedded in another rock'},
+      {w:'yearbook',h:'Annual publication of a school or group'},
+      {w:'zealotry',h:'Excessive fanaticism for a cause'},
+      {w:'abstract',h:'Existing in thought only, not concrete'},
+      {w:'backyard',h:'Area behind a house'},
+      {w:'chemical',h:'Relating to chemistry or substances'},
+      {w:'dinosaur',h:'Prehistoric reptile now extinct'},
+      {w:'elevator',h:'Machine that moves people between floors'},
+      {w:'flawless',h:'Without any imperfections'},
+      {w:'grateful',h:'Feeling thankful'},
+      {w:'humanity',h:'Human beings collectively'},
+      {w:'identity',h:'Who a person is'},
+      {w:'jealousy',h:'State of feeling envious'},
+      {w:'keyboard',h:'Set of keys for typing'},
+      {w:'laughter',h:'Sound made when amused'},
+      {w:'maritime',h:'Relating to sea or sailing'},
+      {w:'nitrogen',h:'Gas making up most of Earth\'s air'},
+      {w:'obsidian',h:'Dark volcanic glass rock'},
+      {w:'paradise',h:'Perfect place of happiness'},
+      {w:'quantify',h:'Express as a measurable amount'},
+      {w:'ravished',h:'Filled with intense delight'},
+      {w:'scaffold',h:'Temporary framework for construction'},
+      {w:'thursday',h:'Day after Wednesday'},
+      {w:'underdog',h:'Person expected to lose'},
+      {w:'vineyard',h:'Plantation of grapevines'},
+      {w:'wanderer',h:'Person who travels without fixed plan'},
+      {w:'zucchini',h:'Green summer squash vegetable'},
+    ]
+  }
+};
+
+// ─────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────
+let currentLevel = null;
+let wordList      = [];
+let wordIndex     = 0;
+let targetWord    = '';
+let wordLen       = 5;
+let maxAttempts   = 6;
+let currentGuess  = '';
+let currentRow    = 0;
+let gameOver      = false;
+let hintUsed      = false;
+let hintCount     = 0;
+let stats = { easy:{wins:0,streak:0,played:0,best:0}, medium:{wins:0,streak:0,played:0,best:0}, hard:{wins:0,streak:0,played:0,best:0}, veryhard:{wins:0,streak:0,played:0,best:0}, extreme:{wins:0,streak:0,played:0,best:0} };
+let completedWords = { easy:[], medium:[], hard:[], veryhard:[], extreme:[] };
+
+// ─────────────────────────────────────────
+//  DECORATIVE INITS
+// ─────────────────────────────────────────
+function initStars() {
+  const c = document.getElementById('stars-bg');
+  c.innerHTML = '';
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*3}s;animation-duration:${2+Math.random()*3}s;width:${1+Math.random()*2}px;height:${1+Math.random()*2}px;`;
+    c.appendChild(s);
+  }
+}
+
+function initBubbles() {
+  const c = document.getElementById('bubbles-bg');
+  c.innerHTML = '';
+  const colors = ['#ff9ff3','#feca57','#54a0ff','#5f27cd','#00d2d3'];
+  for (let i = 0; i < 12; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const sz = 40 + Math.random() * 100;
+    b.style.cssText = `left:${Math.random()*100}%;width:${sz}px;height:${sz}px;background:${colors[Math.floor(Math.random()*colors.length)]};animation-delay:${Math.random()*8}s;animation-duration:${6+Math.random()*6}s;`;
+    c.appendChild(b);
+  }
+}
+
+initStars();
+initBubbles();
+
+// ─────────────────────────────────────────
+//  MENU
+// ─────────────────────────────────────────
+function updateMenuCards() {
+  for (const lvl of Object.keys(LEVELS)) {
+    const total = LEVELS[lvl].words.length;
+    const done  = completedWords[lvl].length;
+    const pct   = Math.round((done / total) * 100);
+    const el    = document.getElementById('prog-' + lvl);
+    if (el) el.style.width = pct + '%';
+
+    // Star rating
+    const se = document.getElementById('stars-' + lvl);
+    if (se) {
+      const filled = Math.round((pct / 100) * 3);
+      se.innerHTML = [0,1,2].map(i => `<span class="star-icon ${i < filled ? 'filled' : 'empty'}">★</span>`).join('');
+    }
+  }
+}
+
+updateMenuCards();
+
+function goMenu() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('menu-screen').style.display = 'flex';
+  document.body.className = 'bg-menu';
+  currentLevel = null;
+  updateMenuCards();
+}
+
+// ─────────────────────────────────────────
+//  LEVEL START
+// ─────────────────────────────────────────
+function startLevel(lvl) {
+  currentLevel = lvl;
+  const cfg = LEVELS[lvl];
+  maxAttempts = cfg.maxAttempts;
+  wordLen     = cfg.wordLen;
+
+  // Shuffle word list, skip already completed
+  const available = cfg.words.filter(w => !completedWords[lvl].includes(w.w));
+  wordList = available.length ? available : [...cfg.words];
+  wordList = shuffle(wordList);
+  wordIndex = 0;
+
+  // UI
+  document.getElementById('menu-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  document.body.className = cfg.bg;
+  document.getElementById('level-badge').textContent = cfg.label;
+  document.getElementById('word-len-badge').textContent = wordLen + '-letter word';
+
+  loadWord();
+}
+
+function loadWord() {
+  if (wordIndex >= wordList.length) {
+    showToast('🎉 You completed all words in this level!');
+    setTimeout(goMenu, 2000);
+    return;
+  }
+
+  const entry = wordList[wordIndex];
+  targetWord  = entry.w.toUpperCase();
+  hintUsed    = false;
+  hintCount   = 0;
+  currentGuess = '';
+  currentRow   = 0;
+  gameOver     = false;
+
+  document.getElementById('def-hint').className = '';
+  document.getElementById('def-hint').textContent = '';
+  document.getElementById('hint-text').textContent = '';
+
+  updateProgressBar();
+  buildGrid();
+  buildKeyboard();
+  updateAttemptsLeft();
+}
+
+function updateProgressBar() {
+  const total = wordList.length;
+  const done  = wordIndex;
+  const pct   = Math.round((done / total) * 100);
+  document.getElementById('lp-label').textContent = `Word ${done + 1} of ${total}`;
+  document.getElementById('lp-pct').textContent   = pct + '%';
+  document.getElementById('lp-fill').style.width  = pct + '%';
+}
+
+function updateAttemptsLeft() {
+  const left = maxAttempts - currentRow;
+  document.getElementById('attempts-left').textContent = left + ' attempt' + (left !== 1 ? 's' : '') + ' left';
+}
+
+// ─────────────────────────────────────────
+//  GRID
+// ─────────────────────────────────────────
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = '1fr';
+  for (let r = 0; r < maxAttempts; r++) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.id = 'row-' + r;
+    for (let c = 0; c < wordLen; c++) {
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.id = `tile-${r}-${c}`;
+      row.appendChild(tile);
+    }
+    grid.appendChild(row);
+  }
+}
+
+function updateCurrentRowDisplay() {
+  for (let c = 0; c < wordLen; c++) {
+    const tile = document.getElementById(`tile-${currentRow}-${c}`);
+    tile.textContent = currentGuess[c] || '';
+  }
+}
+
+// ─────────────────────────────────────────
+//  KEYBOARD
+// ─────────────────────────────────────────
+const ROWS = [
+  ['Q','W','E','R','T','Y','U','I','O','P'],
+  ['A','S','D','F','G','H','J','K','L'],
+  ['ENTER','Z','X','C','V','B','N','M','⌫']
+];
+
+function buildKeyboard() {
+  const kb = document.getElementById('keyboard');
+  kb.innerHTML = '';
+  for (const row of ROWS) {
+    const div = document.createElement('div');
+    div.className = 'kb-row';
+    for (const key of row) {
+      const btn = document.createElement('button');
+      btn.className = 'key' + (key.length > 1 ? ' wide' : '');
+      btn.id = 'key-' + key;
+      btn.textContent = key;
+      btn.onclick = () => handleKey(key);
+      div.appendChild(btn);
+    }
+    kb.appendChild(div);
+  }
+}
+
+function setKeyColor(letter, state) {
+  const el = document.getElementById('key-' + letter);
+  if (!el) return;
+  const priority = { correct: 3, present: 2, absent: 1 };
+  const cur = el.className.match(/correct|present|absent/);
+  if (cur && priority[cur[0]] >= priority[state]) return;
+  el.classList.remove('correct','present','absent');
+  el.classList.add(state);
+}
+
+// ─────────────────────────────────────────
+//  INPUT
+// ─────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (document.getElementById('game-screen').style.display === 'none') return;
+  if (e.key === 'Enter') handleKey('ENTER');
+  else if (e.key === 'Backspace') handleKey('⌫');
+  else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key.toUpperCase());
+});
+
+function handleKey(key) {
+  if (gameOver) return;
+  if (key === '⌫') {
+    if (currentGuess.length > 0) {
+      currentGuess = currentGuess.slice(0, -1);
+      updateCurrentRowDisplay();
+    }
+    return;
+  }
+  if (key === 'ENTER') {
+    submitGuess();
+    return;
+  }
+  if (/^[A-Z]$/.test(key) && currentGuess.length < wordLen) {
+    currentGuess += key;
+    const tile = document.getElementById(`tile-${currentRow}-${currentGuess.length - 1}`);
+    if (tile) { tile.textContent = key; tile.classList.add('pop'); setTimeout(() => tile.classList.remove('pop'), 120); }
+  }
+}
+
+// ─────────────────────────────────────────
+//  GUESS LOGIC
+// ─────────────────────────────────────────
+function submitGuess() {
+  if (currentGuess.length < wordLen) {
+    shakeRow(currentRow);
+    showToast('Not enough letters');
+    return;
+  }
+
+  const result = evaluateGuess(currentGuess, targetWord);
+  revealRow(currentRow, result, () => {
+    // Update keyboard
+    for (let i = 0; i < wordLen; i++) {
+      setKeyColor(currentGuess[i], result[i]);
+    }
+
+    const won = result.every(r => r === 'correct');
+    currentRow++;
+    updateAttemptsLeft();
+
+    if (won) {
+      gameOver = true;
+      bounceRow(currentRow - 1);
+      const s = stats[currentLevel];
+      s.wins++;
+      s.streak++;
+      s.played++;
+      if (!completedWords[currentLevel].includes(targetWord.toLowerCase()))
+        completedWords[currentLevel].push(targetWord.toLowerCase());
+      setTimeout(() => showResult(true, currentRow - 1), 800);
+    } else if (currentRow >= maxAttempts) {
+      gameOver = true;
+      const s = stats[currentLevel];
+      s.streak = 0;
+      s.played++;
+      setTimeout(() => showResult(false, currentRow), 400);
+    } else {
+      currentGuess = '';
+    }
+  });
+}
+
+function evaluateGuess(guess, target) {
+  const result = Array(wordLen).fill('absent');
+  const tArr   = target.split('');
+  const used   = Array(wordLen).fill(false);
+
+  // First pass: correct
+  for (let i = 0; i < wordLen; i++) {
+    if (guess[i] === tArr[i]) { result[i] = 'correct'; used[i] = true; }
+  }
+  // Second pass: present
+  for (let i = 0; i < wordLen; i++) {
+    if (result[i] === 'correct') continue;
+    for (let j = 0; j < wordLen; j++) {
+      if (!used[j] && guess[i] === tArr[j]) {
+        result[i] = 'present';
+        used[j] = true;
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+function revealRow(rowIdx, result, cb) {
+  const delay = 350;
+  for (let c = 0; c < wordLen; c++) {
+    const tile = document.getElementById(`tile-${rowIdx}-${c}`);
+    setTimeout(() => {
+      tile.classList.add(result[c]);
+    }, c * delay);
+  }
+  setTimeout(cb, wordLen * delay + 100);
+}
+
+function shakeRow(rowIdx) {
+  const row = document.getElementById('row-' + rowIdx);
+  row.classList.add('shake');
+  setTimeout(() => row.classList.remove('shake'), 500);
+}
+
+function bounceRow(rowIdx) {
+  for (let c = 0; c < wordLen; c++) {
+    const tile = document.getElementById(`tile-${rowIdx}-${c}`);
+    setTimeout(() => tile.classList.add('bounce'), c * 80);
+  }
+}
+
+// ─────────────────────────────────────────
+//  HINT
+// ─────────────────────────────────────────
+function revealHint() {
+  if (gameOver) return;
+  const entry = wordList[wordIndex];
+  if (!hintUsed) {
+    hintUsed = true;
+    hintCount++;
+    const el = document.getElementById('def-hint');
+    el.textContent = '💡 ' + (entry.h || 'No hint available');
+    el.classList.add('show');
+    document.getElementById('hint-text').textContent = '(Hints used: ' + hintCount + ')';
+  } else if (hintCount === 1 && currentLevel === 'easy') {
+    // Easy mode: second hint reveals first letter
+    hintCount++;
+    showToast('First letter: ' + targetWord[0]);
+    document.getElementById('hint-text').textContent = '(Hints used: ' + hintCount + ')';
+  } else {
+    showToast('No more hints!');
+  }
+}
+
+// ─────────────────────────────────────────
+//  RESULT OVERLAY
+// ─────────────────────────────────────────
+function showResult(won, attempts) {
+  const overlay = document.getElementById('result-overlay');
+  const s = stats[currentLevel];
+  document.getElementById('stat-wins').textContent    = s.wins;
+  document.getElementById('stat-streak').textContent  = s.streak;
+  document.getElementById('stat-played').textContent  = s.played;
+
+  if (won) {
+    const msgs = ['Genius! 🧠','Excellent! 🌟','Great! 🎯','Good! 👍','Nice! 😊','Phew! 😅'];
+    document.getElementById('result-emoji').textContent  = ['🏆','🎉','🌟','✨','🎊','🍀'][Math.min(attempts-1,5)];
+    document.getElementById('result-title').textContent  = msgs[Math.min(attempts-1,5)];
+    document.getElementById('result-word').innerHTML     = `The word was <strong>${targetWord}</strong>`;
+    document.getElementById('result-sub').textContent    = `Solved in ${attempts} attempt${attempts !== 1 ? 's' : ''}`;
+  } else {
+    document.getElementById('result-emoji').textContent  = '💔';
+    document.getElementById('result-title').textContent  = 'Unlucky!';
+    document.getElementById('result-word').innerHTML     = `The word was <strong>${targetWord}</strong>`;
+    document.getElementById('result-sub').textContent    = 'Better luck next time!';
+  }
+
+  document.getElementById('btn-next').onclick = () => {
+    overlay.classList.remove('show');
+    wordIndex++;
+    currentGuess = '';
+    loadWord();
+  };
+  document.getElementById('btn-menu').onclick = () => {
+    overlay.classList.remove('show');
+    goMenu();
+  };
+
+  overlay.classList.add('show');
+}
+
+// ─────────────────────────────────────────
+//  TOAST
+// ─────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ─────────────────────────────────────────
+//  UTILS
+// ─────────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+</script>
+</body>
+</html>
